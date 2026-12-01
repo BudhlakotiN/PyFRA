@@ -48,33 +48,37 @@ def run_factorial_glm(
 
             classes = sort_class_values(sub_df[class_col].unique())
             sub_df["_grp"] = pd.Categorical(sub_df[class_col], categories=classes)
+            # Use safe internal column names so user column names with spaces/symbols don't break Patsy
+            sub_df["_density"] = sub_df[density_col]
+            sub_df["_eaten"] = sub_df[eaten_col]
+            sub_df["_alive"] = sub_df[alive_col]
 
             model_full = smf.glm(
-                formula=f"np.column_stack([{eaten_col}, {alive_col}]) ~ {density_col} * C(_grp)",
+                formula="np.column_stack([_eaten, _alive]) ~ _density * C(_grp)",
                 data=sub_df,
                 family=sm.families.Binomial(),
             ).fit()
 
             model_null = smf.glm(
-                formula=f"np.column_stack([{eaten_col}, {alive_col}]) ~ 1",
+                formula="np.column_stack([_eaten, _alive]) ~ 1",
                 data=sub_df,
                 family=sm.families.Binomial(),
             ).fit()
 
             model_main = smf.glm(
-                formula=f"np.column_stack([{eaten_col}, {alive_col}]) ~ {density_col} + C(_grp)",
+                formula="np.column_stack([_eaten, _alive]) ~ _density + C(_grp)",
                 data=sub_df,
                 family=sm.families.Binomial(),
             ).fit()
 
             model_dens = smf.glm(
-                formula=f"np.column_stack([{eaten_col}, {alive_col}]) ~ {density_col}",
+                formula="np.column_stack([_eaten, _alive]) ~ _density",
                 data=sub_df,
                 family=sm.families.Binomial(),
             ).fit()
 
             model_trt = smf.glm(
-                formula=f"np.column_stack([{eaten_col}, {alive_col}]) ~ C(_grp)",
+                formula="np.column_stack([_eaten, _alive]) ~ C(_grp)",
                 data=sub_df,
                 family=sm.families.Binomial(),
             ).fit()
@@ -160,10 +164,16 @@ def run_factorial_glm(
             model_full.tvalues,
             model_full.pvalues,
         ):
-            clean_term = str(term).replace("np.column_stack", "").replace("C(_grp)", f"{class_col}")
-            or_val = float(np.exp(coef))
-            ci_lower = float(np.exp(coef - 1.96 * se))
-            ci_upper = float(np.exp(coef + 1.96 * se))
+            clean_term = (
+                str(term)
+                .replace("np.column_stack", "")
+                .replace("_density", f"{density_col}")
+                .replace("C(_grp)", f"{class_col}")
+            )
+            with np.errstate(over="ignore", invalid="ignore"):
+                or_val = float(np.exp(coef))
+                ci_lower = float(np.exp(coef - 1.96 * se))
+                ci_upper = float(np.exp(coef + 1.96 * se))
             coef_table.append(
                 {
                     "term": clean_term,
@@ -186,7 +196,7 @@ def run_factorial_glm(
         interaction_curves = {}
         for c in classes:
             if has_class:
-                temp_df = pd.DataFrame({density_col: dens_grid, "_grp": [c] * len(dens_grid)})
+                temp_df = pd.DataFrame({"_density": dens_grid, "_grp": [c] * len(dens_grid)})
                 pred_prob = model_full.predict(temp_df)
             else:
                 X_pred = np.column_stack([np.ones_like(dens_grid), dens_grid])

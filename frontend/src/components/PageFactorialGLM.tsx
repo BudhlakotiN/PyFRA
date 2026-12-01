@@ -15,6 +15,17 @@ interface PageFactorialGLMProps {
 const CLASS_COLORS_DARK = ['#818cf8', '#fb7185', '#34d399', '#c084fc', '#fbbf24', '#22d3ee', '#f472b6'];
 const CLASS_COLORS_LIGHT = ['#3730a3', '#9f1239', '#065f46', '#6b21a8', '#92400e', '#155e75', '#9d174d'];
 
+const isValidNum = (val: number | null | undefined): val is number =>
+  val !== null && val !== undefined && typeof val === 'number' && Number.isFinite(val);
+
+const fmtNum = (val: number | null | undefined, digits = 4): string =>
+  isValidNum(val) ? val.toFixed(digits) : '-';
+
+const fmtPval = (val: number | null | undefined, expDigits = 3, fixedDigits = 4): string => {
+  if (!isValidNum(val)) return '-';
+  return val < 0.0001 ? val.toExponential(expDigits) : val.toFixed(fixedDigits);
+};
+
 export const PageFactorialGLM: React.FC<PageFactorialGLMProps> = ({
   data,
   uploadData,
@@ -118,7 +129,7 @@ export const PageFactorialGLM: React.FC<PageFactorialGLMProps> = ({
   }
 
   // Also overlay raw empirical proportion points if available
-  if (analysis?.plot_data.raw_points) {
+  if (analysis?.plot_data?.raw_points) {
     const classes = Object.keys(analysis.plot_data.raw_points);
     classes.forEach((cls, idx) => {
       const raw = analysis.plot_data.raw_points[cls];
@@ -172,7 +183,7 @@ export const PageFactorialGLM: React.FC<PageFactorialGLMProps> = ({
         <div className="glass-card rounded-2xl p-5 border border-[var(--border-color)]">
           <span className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">McFadden's Pseudo R²</span>
           <div className="text-2xl font-black text-indigo-700 dark:text-indigo-500 mt-2 font-mono">
-            {r2.toFixed(4)}
+            {fmtNum(r2, 4)}
           </div>
           <span className="text-[11px] text-[var(--text-muted)]">
             Goodness of fit (1 - Deviance / NullDev)
@@ -182,17 +193,17 @@ export const PageFactorialGLM: React.FC<PageFactorialGLMProps> = ({
         <div className="glass-card rounded-2xl p-5 border border-[var(--border-color)]">
           <span className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">Residual Deviance</span>
           <div className="text-2xl font-black text-emerald-700 dark:text-emerald-500 mt-2 font-mono">
-            {currentData.residual_deviance?.toFixed(2)}
+            {fmtNum(currentData.residual_deviance, 2)}
           </div>
           <span className="text-[11px] text-[var(--text-muted)]">
-            Null Deviance: {currentData.null_deviance?.toFixed(2)}
+            Null Deviance: {fmtNum(currentData.null_deviance, 2)}
           </span>
         </div>
 
         <div className="glass-card rounded-2xl p-5 border border-[var(--border-color)]">
           <span className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">Akaike Criterion (AIC)</span>
           <div className="text-2xl font-black text-purple-700 dark:text-purple-500 mt-2 font-mono">
-            {currentData.aic?.toFixed(2)}
+            {fmtNum(currentData.aic, 2)}
           </div>
           <span className="text-[11px] text-[var(--text-muted)]">
             Model complexity penalized deviance
@@ -244,17 +255,17 @@ export const PageFactorialGLM: React.FC<PageFactorialGLMProps> = ({
               {currentData.anova_table?.map((row, i) => (
                 <tr key={i}>
                   <td className="py-3 px-3 font-semibold text-[var(--text-main)]">{row.factor}</td>
-                  <td className="py-3 px-3 font-mono">{row.deviance.toFixed(3)}</td>
+                  <td className="py-3 px-3 font-mono">{fmtNum(row.deviance, 3)}</td>
                   <td className="py-3 px-3 font-mono">{row.df}</td>
                   <td className="py-3 px-3 font-mono font-bold">
-                    {isNaN(row.p_value) ? '-' : row.p_value < 0.0001 ? row.p_value.toExponential(3) : row.p_value.toFixed(4)}
+                    {fmtPval(row.p_value, 3, 4)}
                   </td>
                   <td className="py-3 px-3">
                     {row.significant ? (
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-500 border border-emerald-500/30">
                         Significant (P &lt; 0.05)
                       </span>
-                    ) : isNaN(row.p_value) ? (
+                    ) : !isValidNum(row.p_value) ? (
                       <span className="text-[var(--text-muted)]">-</span>
                     ) : (
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-zinc-500/15 text-[var(--text-muted)] border border-zinc-500/30">
@@ -289,15 +300,15 @@ export const PageFactorialGLM: React.FC<PageFactorialGLMProps> = ({
               {currentData.coefficients?.map((c, i) => (
                 <tr key={i}>
                   <td className="py-2.5 px-3 font-mono font-semibold text-indigo-700 dark:text-indigo-400">{c.term}</td>
-                  <td className="py-2.5 px-3 font-mono">{c.estimate.toFixed(4)}</td>
-                  <td className="py-2.5 px-3 font-mono">{c.std_error.toFixed(4)}</td>
-                  <td className="py-2.5 px-3 font-mono">{c.z_value.toFixed(3)}</td>
+                  <td className="py-2.5 px-3 font-mono">{fmtNum(c.estimate, 4)}</td>
+                  <td className="py-2.5 px-3 font-mono">{fmtNum(c.std_error, 4)}</td>
+                  <td className="py-2.5 px-3 font-mono">{fmtNum(c.z_value, 3)}</td>
                   <td className="py-2.5 px-3 font-mono font-bold">
-                    {c.p_value < 0.0001 ? c.p_value.toExponential(2) : c.p_value.toFixed(4)}
+                    {fmtPval(c.p_value, 2, 4)}
                   </td>
-                  <td className="py-2.5 px-3 font-mono font-bold text-emerald-700 dark:text-emerald-400">{c.odds_ratio.toFixed(4)}</td>
+                  <td className="py-2.5 px-3 font-mono font-bold text-emerald-700 dark:text-emerald-400">{fmtNum(c.odds_ratio, 4)}</td>
                   <td className="py-2.5 px-3 font-mono text-[var(--text-muted)]">
-                    [{c.or_ci_lower.toFixed(3)}, {c.or_ci_upper.toFixed(3)}]
+                    [{fmtNum(c.or_ci_lower, 3)}, {fmtNum(c.or_ci_upper, 3)}]
                   </td>
                 </tr>
               ))}
